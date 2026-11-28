@@ -12,7 +12,7 @@ from ..errors import ApiError
 
 from ..geminiService import generateJson
 
-from ..models import ContinueSceneRequest, ErrorResponse, SceneResponse
+from ..models import ContinueSceneRequest, EditSceneRequest, ErrorResponse, SceneResponse
 
 from ..prompts import buildNextScenePrompt, sceneFieldNames, sceneSchema
 
@@ -75,3 +75,25 @@ def continueScene(continueSceneId: SceneId, continueRequest: ContinueSceneReques
             raise ApiError(422, "invalid_generation", "The AI gave an unusable answer. Please try again.")
     
     return crud.saveChildScene(continueSession, parentScene, sceneOwnerProject, pickedChoiceIndex, generatedNextScene)
+
+@router.patch(
+    "/{editSceneId}", response_model=SceneResponse,
+
+    responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
+
+
+)
+
+def editScene(editSceneId: SceneId, sceneEditRequest: EditSceneRequest, sceneEditSession: SceneSessionDependency):
+
+    sceneToEdit = crud.getScene(sceneEditSession, editSceneId)
+
+    if sceneToEdit is None:
+
+        raise ApiError(404, "not_found", "Scene not found.")
+
+    if sceneEditRequest.text.strip() == "":
+
+        raise ApiError(400, "invalid_input", "Scene text cannot be empty.")
+
+    return crud.updateSceneText(sceneEditSession, sceneToEdit, sceneEditRequest.text)

@@ -160,6 +160,11 @@ with TestClient(app) as client:
 
 def fakeSceneGenerator(promptText, outputSchema, requiredFieldNames):
 
+    if "characters" in requiredFieldNames:
+
+        return {"characters": [{"name": "Korra Vain", "role": "rival captain", "traits": ["bold"], "backstory": "A test backstory."}]}
+    
+
     if "title" in requiredFieldNames:
 
         return {
@@ -281,6 +286,87 @@ def testContinueRejectsBadInput(client, monkeypatch):
 
     assert missingSceneResponse.json()["error"] == "not_found"
 
+def testPatchProjectChangesOnlySentFields(client):
+
+    editTestProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    titleEditResponse = client.patch(f"/projects/{editTestProjectId}", json={"title": "My New Title"})
+
+    assert titleEditResponse.status_code == 200
+
+    assert titleEditResponse.json()["title"] == "My New Title"
+
+    assert titleEditResponse.json()["original_idea"] == "Pirates"
+
+    blankEditResponse = client.patch(f"/projects/{editTestProjectId}", json={"title": "   "})
+
+    assert blankEditResponse.status_code == 400
+
+    missingProjectEditResponse = client.patch("/projects/999999", json={"title": "Nope"})
+
+    assert missingProjectEditResponse.status_code == 404
+
+def testPatchCurrentSceneMustBeInProject(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    firstOwnerProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{firstOwnerProjectId}/concept", json={})
+
+    firstOwnerSceneId = client.post(f"/projects/{firstOwnerProjectId}/scenes", json={}).json()["id"]
+
+    secondOwnerProjectId = client.post("/projects", json={"original_idea": "Robots"}).json()["id"]
+
+    client.post(f"/projects/{secondOwnerProjectId}/concept", json={})
+
+    client.post(f"/projects/{secondOwnerProjectId}/scenes", json={})
+
+    wrongSceneResponse = client.patch(f"/projects/{secondOwnerProjectId}", json={"current_scene_id": firstOwnerSceneId})
+
+    assert wrongSceneResponse.status_code == 400
+
+    rightSceneResponse = client.patch(f"/projects/{firstOwnerProjectId}", json={"current_scene_id": firstOwnerSceneId})
+
+    assert rightSceneResponse.status_code == 200
+
+def testPatchCharacterAndScene(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeSceneGenerator)
+
+    castEditProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{castEditProjectId}/concept", json={})
+
+    editableCharacterId = client.post(f"/projects/{castEditProjectId}/characters", json={"count": 1}).json()["characters"][0]["id"]
+
+    characterEditResponse = client.patch(f"/characters/{editableCharacterId}", json={"role": "first mate"})
+
+    assert characterEditResponse.status_code == 200
+
+    assert characterEditResponse.json()["role"] == "first mate"
+
+    assert characterEditResponse.json()["name"] == "Korra Vain"
+
+    assert client.patch("/characters/999999", json={"role": "cook"}).status_code == 404
+
+    editableSceneId = client.post(f"/projects/{castEditProjectId}/scenes", json={}).json()["id"]
+
+    client.post(f"/scenes/{editableSceneId}/continue", json={"choice_index": 0})
+
+    sceneEditResponse = client.patch(f"/scenes/{editableSceneId}", json={"text": "My own opening."})
+
+    assert sceneEditResponse.status_code == 200
+
+    assert sceneEditResponse.json()["text"] == "My own opening."
+
+    sceneEditWorkspace = client.get(f"/projects/{castEditProjectId}").json()
+
+    assert len(sceneEditWorkspace["scenes"]) == 2
+
+    assert client.patch(f"/scenes/{editableSceneId}", json={"text": ""}).status_code == 400
 
 
 

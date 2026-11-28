@@ -238,4 +238,101 @@ def saveChildScene(childDbSession: Session, childParentScene: Scene, childProjec
     
     return childSceneRow
 
+def updateProject(projectEditDbSession: Session, editableProject: Project, projectChanges: dict) -> Project:
+
+    if "original_idea" in projectChanges:
+
+        editableProject.original_idea = projectChanges["original_idea"]
+    
+    if "title" in projectChanges:
+
+        editableProject.title = projectChanges["title"]
+
+    if "premise" in projectChanges:
+
+        editableProject.premise = projectChanges["premise"]
+
+    if "genre" in projectChanges:
+
+        editableProject.genre= projectChanges["genre"]
+    
+    if "tone" in projectChanges:
+
+        editableProject.tone = projectChanges["tone"]
+
+    if "setting" in projectChanges:
+
+        editableProject.setting= projectChanges["setting"]
+    
+    if "current_scene_id" in projectChanges:
+
+        editableProject.current_scene_id = projectChanges["current_scene_id"]
+    
+    try:
+
+        projectEditDbSession.commit()
+
+        projectEditDbSession.refresh(editableProject)
+
+    except Exception:
+
+        projectEditDbSession.rollback()
+
+        raise
+
+    return editableProject
+
+def getCharacter(characterLookupDbSession: Session, lookupCharacterId: int) -> Character | None:
+
+    return characterLookupDbSession.get(Character, lookupCharacterId)
+
+def updateCharacter(characterEditDbSession: Session, editableCharacter: Character, characterChanges: dict) -> Character:
+
+    if "name" in characterChanges:
+
+        editableCharacter.name = characterChanges["name"]
+    
+    if "role" in characterChanges:
+        
+        editableCharacter.role = characterChanges["role"]
+    
+    if "traits" in characterChanges:
+        
+        editableCharacter.traits = characterChanges["traits"]
+    
+    if "backstory" in characterChanges:
+        
+        editableCharacter.backstory = characterChanges["backstory"]
+    
+    try:
+
+        characterEditDbSession.commit()
+    
+        characterEditDbSession.refresh(editableCharacter)
+
+    except Exception:
+    
+        characterEditDbSession.rollback()
+
+        raise
+
+    return editableCharacter
+
+def updateSceneText(sceneEditDbSession: Session, editableScene: Scene, newSceneText: str) -> Scene:
+
+    editableScene.text = newSceneText
+
+    try:
+
+        sceneEditDbSession.commit()
+
+        sceneEditDbSession.refresh(editableScene)
+    
+    except Exception:
+        
+        sceneEditDbSession.rollback()
+
+        raise
+    
+    return editableScene
     

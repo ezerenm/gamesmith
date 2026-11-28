@@ -9,6 +9,7 @@ from .database import createTables, engine
 from .errors import registerErrorHandlers
 from .routers.projects import router as projectsRouter
 from .routers.scenes import router as scenesRouter
+from .routers.characters import router as characterRouter
 
 
 @asynccontextmanager
@@ -24,12 +25,13 @@ app = FastAPI(title="GameSmith API", version="2.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=corsOrigins,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type"],
 )
 registerErrorHandlers(app)
 app.include_router(projectsRouter)
 app.include_router(scenesRouter)
+app.include_router(characterRouter)
 
 
 def apiSchema():
