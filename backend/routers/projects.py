@@ -9,7 +9,7 @@ from ..errors import ApiError
 from ..geminiService import generateJson
 
 from ..models import (
-    CharacterListResponse, CreateCharactersRequest, CreateProjectRequest, ErrorResponse, ProjectListResponse,
+    CharacterListResponse, CreateCharactersRequest, CreateProjectRequest, EditProjectRequest, ErrorResponse, ProjectListResponse,
     ProjectResponse, SceneResponse, WorkspaceResponse,
 )
 from ..prompts import buildCharactersPrompt, buildConceptPrompt, buildCharactersSchema, buildOpeningScenePrompt, characterListFieldNames, conceptFieldNames, conceptSchema, sceneFieldNames, sceneSchema
@@ -159,3 +159,46 @@ def generateOpeningScene(sceneProjectId: ProjectId, sceneSession: SessionDepende
             raise ApiError(422, "invalid_generation", "The AI gave an unusable answer. Please try again.")
 
     return crud.saveOpeningScene(sceneSession, storyOwnerProject, generatedOpeningScene)
+
+@router.patch(
+    "/{editProjectId}", response_model=ProjectResponse,
+
+    responses={**invalidInputResponse, 404: {"model": ErrorResponse}},
+
+)
+
+def editProject(editProjectId: ProjectId, projectEditRequest: EditProjectRequest, projectEditSession: SessionDependency):
+
+    projectToEdit = crud.getProject(projectEditSession, editProjectId)
+
+    if projectToEdit is None:
+
+        raise ApiError(404, "not_found", "Project not found.")
+
+    sentProjectFields = projectEditRequest.model_dump(exclude_unset=True)
+
+    for sentProjectFieldName in sentProjectFields:
+
+        if sentProjectFieldName != "current_scene_id":
+
+            sentProjectFieldValue = sentProjectFields[sentProjectFieldName]
+
+            if sentProjectFieldValue is None or sentProjectFieldValue.strip() == "":
+
+                raise ApiError(400, "invalid_input", "Edited fields cannot be empty.")
+            
+    if "current_scene_id" in sentProjectFields:
+
+        pointedSceneId = sentProjectFields["current_scene_id"]
+
+        if pointedSceneId is None:
+
+            raise ApiError(400, "invalid_input", "Scene is not part of this project.")
+
+        pointedScene = crud.getScene(projectEditSession, pointedSceneId)
+
+        if pointedScene is None or pointedScene.project_id != editProjectId:
+
+            raise ApiError(400, "invalid_input", "Scene is not part of this project.")
+
+    return crud.updateProject(projectEditSession, projectToEdit, sentProjectFields)

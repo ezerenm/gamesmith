@@ -56,6 +56,42 @@ class CharacterListResponse(BaseModel):
     
     characters: list[CharacterResponse]
 
+class EditProjectRequest(BaseModel):
+
+    model_config = ConfigDict(extra="forbid")
+
+    original_idea: str | None = None
+
+    title: str | None = None
+
+    premise: str | None = None
+
+    genre: str | None = None
+
+    tone: str | None = None
+
+    setting: str | None = None
+
+    current_scene_id: int | None = None
+
+class EditCharacterRequest(BaseModel):
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = None
+
+    role: str | None = None
+
+    traits: list[str] | None = None
+
+    backstory: str | None = None
+
+class EditSceneRequest(BaseModel):
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
 class ContinueSceneRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
