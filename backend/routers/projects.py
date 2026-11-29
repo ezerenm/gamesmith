@@ -202,3 +202,22 @@ def editProject(editProjectId: ProjectId, projectEditRequest: EditProjectRequest
             raise ApiError(400, "invalid_input", "Scene is not part of this project.")
 
     return crud.updateProject(projectEditSession, projectToEdit, sentProjectFields)
+
+@router.delete(
+
+    "/{deleteProjectId}", status_code=204,
+
+    responses={**invalidInputResponse, 404: {"model": ErrorResponse}},
+
+)
+
+def deleteProject(deleteProjectId: ProjectId, projectDeleteSession: SessionDependency):
+
+    projectToDelete = crud.getProject(projectDeleteSession, deleteProjectId)
+
+    if projectToDelete is None:
+
+        raise ApiError(404, "not_found", "Project not found.")
+    
+    crud.deleteProject(projectDeleteSession, projectToDelete)
+

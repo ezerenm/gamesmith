@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .database import Character, Project, Scene, utcTimestamp
@@ -335,4 +335,38 @@ def updateSceneText(sceneEditDbSession: Session, editableScene: Scene, newSceneT
         raise
     
     return editableScene
+
+def deleteProject(projectDeleteDbSession: Session, doomedProject: Project) -> None:
+
+    doomedProjectId = doomedProject.id
+
+    try:
+
+        projectDeleteDbSession.execute(delete(Scene).where(Scene.project_id == doomedProjectId))
+
+        projectDeleteDbSession.execute(delete(Character).where(Character.project_id == doomedProjectId))
+
+        projectDeleteDbSession.delete(doomedProject)
+
+        projectDeleteDbSession.commit()
+
+    except Exception:
+
+        projectDeleteDbSession.rollback()
+
+        raise
+    
+def deleteCharacter(characterDeleteDbSession: Session, doomedCharacter: Character) -> None:
+
+    try:
+
+        characterDeleteDbSession.delete(doomedCharacter)
+
+        characterDeleteDbSession.commit()
+    
+    except Exception:
+
+        characterDeleteDbSession.rollback()
+
+        raise
     
