@@ -368,5 +368,71 @@ def testPatchCharacterAndScene(client, monkeypatch):
 
     assert client.patch(f"/scenes/{editableSceneId}", json={"text": ""}).status_code == 400
 
+def fakeRerollGenerator(promptText, outputSchema, requiredFieldNames):
+
+    return {"text": "A brand new version.", "choices": ["Run to the boats on the dock", "Hide in the shack"]}
+
+def testRerollLeafScene(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeSceneGenerator)
+
+    rerollProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{rerollProjectId}/concept", json={})
+
+    rerollOpeningId = client.post(f"/projects/{rerollProjectId}/scenes", json={}).json()["id"]
+
+    rerollLeafId = client.post(f"/scenes/{rerollOpeningId}/continue", json={"choice_index": 0}).json()["id"]
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeRerollGenerator)
+
+    leafRerollResponse = client.post(f"/scenes/{rerollLeafId}/reroll", json={})
+
+    assert leafRerollResponse.status_code == 200
+
+    rerolledLeaf = leafRerollResponse.json()
+
+    assert rerolledLeaf["id"] == rerollLeafId
+
+    assert rerolledLeaf["text"] == "A brand new version."
+
+    assert rerolledLeaf["choices"][1] == {"index": 1, "text": "Hide in the shack"}
+
+    assert rerolledLeaf["parent_scene_id"] == rerollOpeningId
+
+    assert rerolledLeaf["from_choice_index"] == 0
+
+    openingRerollResponse = client.post(f"/scenes/{rerollOpeningId}/reroll", json={})
+
+    assert openingRerollResponse.status_code == 400
+
+    assert client.post("/scenes/999999/reroll", json={}).status_code == 404
+
+def testRerollOpeningScene(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeRerollGenerator)
+
+    soloProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{soloProjectId}/concept", json={})
+
+    soloOpeningId = client.post(f"/projects/{soloProjectId}/scenes", json={}).json()["id"]
+
+    soloRerollResponse= client.post(f"/scenes/{soloOpeningId}/reroll", json={})
+
+    assert soloRerollResponse.status_code == 200
+
+    assert soloRerollResponse.json()["text"] == "A brand new version."
+
+    soloWorkSpace = client.get(f"/projects/{soloProjectId}").json()
+
+    assert len(soloWorkSpace["scenes"]) == 1
+
+    assert soloWorkSpace["project"]["current_scene_id"] == soloOpeningId
+
 
 
