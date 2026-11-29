@@ -368,5 +368,59 @@ def testPatchCharacterAndScene(client, monkeypatch):
 
     assert client.patch(f"/scenes/{editableSceneId}", json={"text": ""}).status_code == 400
 
+def testDeleteProjectRemovesEverything(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeSceneGenerator)
+
+    doomedProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{doomedProjectId}/concept", json={})
+
+    client.post(f"/projects/{doomedProjectId}/characters", json={"count": 1})
+
+    doomedOpeningSceneId = client.post(f"/projects/{doomedProjectId}/scenes", json={}).json()["id"]
+
+    doomedChildSceneId = client.post(f"/scenes/{doomedProjectId}/continue", json={"choice_index": 0}).json()["id"]
+
+    keptProjectId = client.post(f"/projects", json={"original_idea": "Robots"}).json()["id"]
+
+    deleteResponse = client.delete(f"/projects/{doomedProjectId}")
+
+    assert deleteResponse.status_code == 204
+
+    assert client.get(f"/projects/{doomedProjectId}").status_code == 404
+
+    assert client.patch(f"/scenes/{doomedChildSceneId}", json={"text": "Still here?"}).status_code == 404
+
+    remainingProjects = client.get("/projects").json()["projects"]
+
+    assert len(remainingProjects) == 1
+
+    assert remainingProjects[0]["id"] == keptProjectId
+
+    assert client.delete(f"/projects/{doomedProjectId}").status_code == 404
+
+def testDeleteCharacter(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    rosterProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{rosterProjectId}/concept", json={})
+
+    firstCastId = client.post(f"/projects/{rosterProjectId}/characters", json={"count": 1}).json()["characters"][0]["id"]
+
+    client.post(f"/projects/{rosterProjectId}/characters", json={"count": 1})
+
+    characterDeleteResponse = client.delete(f"/characters/{firstCastId}")
+
+    assert characterDeleteResponse.status_code == 204
+
+    assert len(client.get(f"/projects/{rosterProjectId}").json()["characters"]) == 1
+
+    assert client.delete(f"/characters/{firstCastId}").status_code == 404
+
 
 

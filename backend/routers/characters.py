@@ -54,3 +54,21 @@ def editCharacter(editCharacterId: CharacterId, characterEditRequest: EditCharac
             raise ApiError(400, "invalid_input", "A character needs at least one trait.")
 
     return crud.updateCharacter(characterEditSession, characterToEdit, sentCharacterFields)
+
+@router.delete(
+
+    "/{deleteCharacterId}", status_code=204,
+
+    responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
+
+)
+
+def deleteCharacter(deleteCharacterId: CharacterId, characterDeleteSession: CharacterSessionDependency):
+
+    characterToDelete = crud.getCharacter(characterDeleteSession, deleteCharacterId)
+
+    if characterToDelete is None:
+
+        raise ApiError(404, "not_found", "Character not found.")
+
+    crud.deleteCharacter(characterDeleteSession, characterToDelete)
