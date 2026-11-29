@@ -138,9 +138,15 @@ def rerollScene(rerollSceneId: SceneId, rerollSession: SceneSessionDependency):
 
         rerollPromptText = buildNextScenePrompt(rerollProject, rerollCastMembers, rerollParentScene.text, rerollChoiceText)
 
-    rerollPromptText = rerollPromptText + "\nWrite a clearly different version of this scene:\n" + sceneToReroll.text + "\n"
+    rerollPromptText = rerollPromptText + "\nThe user rejected this version. DO NOT copy or reuse its sentences:\n" + sceneToReroll.text + "\n"
+
+    rerollPromptText = rerollPromptText + "Write a brand new scene with different wording and different turns of events.\n"
 
     rerolledSceneValues = generateJson(rerollPromptText, sceneSchema, sceneFieldNames)
+
+    if rerolledSceneValues["text"].strip() == sceneToReroll.text.strip():
+
+        raise ApiError(422, "invalid_generation", "The AI repeated the same scene. Please try again.")
 
     rerolledChoiceTexts = rerolledSceneValues["choices"]
 

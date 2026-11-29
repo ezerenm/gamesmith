@@ -386,6 +386,10 @@ def testRerollLeafScene(client, monkeypatch):
 
     rerollLeafId = client.post(f"/scenes/{rerollOpeningId}/continue", json={"choice_index": 0}).json()["id"]
 
+    sameTextRerollResponse = client.post(f"/scenes/{rerollLeafId}/reroll", json={})
+
+    assert sameTextRerollResponse.status_code == 422
+
     monkeypatch.setattr(scenesRouter, "generateJson", fakeRerollGenerator)
 
     leafRerollResponse = client.post(f"/scenes/{rerollLeafId}/reroll", json={})
