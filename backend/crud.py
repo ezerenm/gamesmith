@@ -370,3 +370,49 @@ def deleteCharacter(characterDeleteDbSession: Session, doomedCharacter: Characte
 
         raise
     
+def sceneHasChildren(childrenCheckDbSession: Session, checkedParentSceneId: int) -> bool:
+
+    anyChildQuery = select(Scene).where(Scene.parent_scene_id == checkedParentSceneId)
+
+    firstFoundChild = childrenCheckDbSession.scalars(anyChildQuery).first()
+
+    if firstFoundChild is None:
+
+        return False
+    
+    return True
+
+def saveRerolledScene(rerollDbSession: Session, rerolledScene: Scene, rerollProject: Project, rerolledValues: dict) -> Scene:
+
+    rerolledNumberedChoices = []
+
+    rerolledChoiceNumber = 0
+
+    for oneRerolledChoiceText in rerolledValues["choices"]:
+
+        rerolledNumberedChoices.append({"index": rerolledChoiceNumber, "text": oneRerolledChoiceText})
+
+        rerolledChoiceNumber = rerolledChoiceNumber + 1
+
+    rerolledScene.text = rerolledValues["text"]
+
+    rerolledScene.choices = rerolledNumberedChoices
+
+    rerolledScene.selected_choice = None
+
+    rerollProject.current_scene_id = rerolledScene.id
+
+    try:
+
+        rerollDbSession.commit()
+
+        rerollDbSession.refresh(rerolledScene)
+
+    except Exception:
+
+        rerollDbSession.rollback()
+
+        raise
+
+    return rerolledScene
+
