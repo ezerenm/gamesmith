@@ -13,6 +13,8 @@ from sqlalchemy.orm import sessionmaker
 
 from backend import crud, database, main
 
+from backend.errors import ApiError
+
 from backend.routers import projects as projectsRouter
 from backend.routers import scenes as scenesRouter
 
@@ -491,6 +493,81 @@ def testDeleteCharacter(client, monkeypatch):
     assert len(client.get(f"/projects/{rosterProjectId}").json()["characters"]) == 1
 
     assert client.delete(f"/characters/{firstCastId}").status_code == 404
+
+def testCustomChoiceAddsChoiceAndReusesIt(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeSceneGenerator)
+
+    customProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{customProjectId}/concept", json={})
+
+    customOpeningId = client.post(f"/projects/{customProjectId}/scenes", json={}).json()["id"]
+
+    customChildResponse = client.post(f"/scenes/{customOpeningId}/continue", json={"custom_action": "Bribe the guard with a sandwich."})
+
+    assert customChildResponse.status_code == 200
+
+    customChildScene = customChildResponse.json()
+
+    assert customChildScene["from_choice_index"] == 2
+
+    customOpeningScene = client.get(f"/projects/{customProjectId}").json()["scenes"][0]
+
+    assert len(customOpeningScene["choices"]) == 3
+
+    assert customOpeningScene["choices"][2] == {"index": 2, "text": "Bribe the guard with a sandwich."}
+
+    assert customOpeningScene["selected_choice"] == 2
+
+    sameActionAgain = client.post(f"/scenes/{customProjectId}/continue", json={"custom_action": " bribe the GUARD with a SANDWICH. "}).json()
+
+    assert sameActionAgain["id"] == customChildScene["id"]
+
+    pickedByIndex = client.post(f"/scenes/{customOpeningId}/continue", json={"choice_index": 2}).json()
+
+    assert pickedByIndex["id"] == customChildScene["id"]
+
+    customWorkspace = client.get(f"/projects/{customProjectId}").json()
+
+    assert len(customWorkspace["scenes"]) == 2
+
+    assert len(customWorkspace["scenes"][0]["choices"]) == 3
+
+def fakeBrokenGenerator(promptText, outputSchema, requiredFieldNames):
+
+    raise ApiError(503, "generation_failed", "The AI service is busy. Please try again later.")
+
+def testCustomChoiceRejectsBadInput(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    strictProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{strictProjectId}/concept", json={})
+
+    strictSceneId = client.post(f"/projects/{strictProjectId}/scenes", json={}).json()["id"]
+
+    assert client.post(f"/scenes/{strictSceneId}/continue", json={}).status_code == 400
+
+    assert client.post(f"/scenes/{strictSceneId}/continue", json={"choice_index": 0, "custom_action": "Run"}).status_code == 400
+
+    assert client.post(f"/scenes/{strictSceneId}/continue", json={"custom_action": "   "}).status_code == 400
+
+    assert client.post(f"/scenes/{strictSceneId}/continue", json={"custom_action": "a" * 201}).status_code == 400
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeBrokenGenerator)
+
+    failedCustomResponse = client.post(f"/scenes/{strictSceneId}/continue", json={"custom_action": "Swim away"})
+
+    assert failedCustomResponse.status_code == 503
+
+    strictOpeningScene = client.get(f"/projects/{strictProjectId}").json()["scenes"][0]
+
+    assert len(strictOpeningScene["choices"]) == 2
+
 
 
 

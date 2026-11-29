@@ -416,3 +416,19 @@ def saveRerolledScene(rerollDbSession: Session, rerolledScene: Scene, rerollProj
 
     return rerolledScene
 
+def addCustomChoice(customChoiceScene: Scene, customChoiceText: str) -> int:
+
+    updatedChoiceList = []
+
+    for existingChoiceItem in customChoiceScene.choices:
+
+        updatedChoiceList.append(existingChoiceItem)
+
+    newCustomChoiceIndex = len(updatedChoiceList)
+
+    updatedChoiceList.append({"index": newCustomChoiceIndex, "text": customChoiceText})
+
+    customChoiceScene.choices = updatedChoiceList
+
+    return newCustomChoiceIndex
+

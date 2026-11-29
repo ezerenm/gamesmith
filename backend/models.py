@@ -96,7 +96,9 @@ class ContinueSceneRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    choice_index: int
+    choice_index: int | None = None
+
+    custom_action: str | None = None
 
 class SceneChoiceResponse(BaseModel):
 

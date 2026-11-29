@@ -40,11 +40,55 @@ def continueScene(continueSceneId: SceneId, continueRequest: ContinueSceneReques
 
         raise ApiError(404, "not_found", "Scene not found.")
 
-    pickedChoiceIndex = continueRequest.choice_index
+    sentChoiceIndex = continueRequest.choice_index
 
-    if pickedChoiceIndex < 0 or pickedChoiceIndex >= len(parentScene.choices):
+    sentCustomAction = continueRequest.custom_action
 
-        raise ApiError(400, "invalid_input", "Please pick between choices 0 or 1.")
+    if sentChoiceIndex is None and sentCustomAction is None:
+
+        raise ApiError(400, "invalid_input", "Pick a choice or type your own action.")
+
+    if sentChoiceIndex is not None and sentCustomAction is not None:
+
+        raise ApiError(400, "invalid_input", "Send a choice or your own action, do not send both.")
+
+    isNewCustomChoice = False
+
+    cleanedCustomAction = ""
+
+    if sentCustomAction is not None:
+
+        cleanedCustomAction = sentCustomAction.strip()
+
+        if cleanedCustomAction == "":
+
+            raise ApiError(400, "invalid_input", "Your action cannot be empty.")
+
+        if len(cleanedCustomAction) > 200:
+
+            raise ApiError(400, "invalid_input", "Keep your action under 200 characters please.")
+        
+        pickedChoiceIndex = -1
+
+        for alreadyThereChoice in parentScene.choices:
+
+            if alreadyThereChoice["text"].strip().lower() == cleanedCustomAction.lower():
+
+                pickedChoiceIndex = alreadyThereChoice["index"]
+        
+        if pickedChoiceIndex == -1:
+
+            isNewCustomChoice = True
+
+            pickedChoiceIndex = len(parentScene.choices)
+
+    else:
+
+        pickedChoiceIndex = continueRequest.choice_index
+
+        if pickedChoiceIndex < 0 or pickedChoiceIndex >= len(parentScene.choices):
+
+            raise ApiError(400, "invalid_input", "That choice does not exist in this scene.")
 
     sceneOwnerProject = crud.getProject(continueSession, parentScene.project_id)
 
@@ -53,8 +97,14 @@ def continueScene(continueSceneId: SceneId, continueRequest: ContinueSceneReques
     if existingChildScene is not None:
 
         return crud.moveToExistingChild(continueSession, parentScene, sceneOwnerProject, existingChildScene, pickedChoiceIndex)
+    
+    if isNewCustomChoice:
 
-    pickedChoiceText = parentScene.choices[pickedChoiceIndex]["text"]
+        pickedChoiceText = cleanedCustomAction
+    
+    else:
+
+        pickedChoiceText = parentScene.choices[pickedChoiceIndex]["text"]
 
     nextSceneCastMembers = crud.listCharacters(continueSession, sceneOwnerProject.id)
 
@@ -73,6 +123,10 @@ def continueScene(continueSceneId: SceneId, continueRequest: ContinueSceneReques
         if checkedNextChoiceText.strip() == "":
 
             raise ApiError(422, "invalid_generation", "The AI gave an unusable answer. Please try again.")
+    
+    if isNewCustomChoice:
+
+        crud.addCustomChoice(parentScene, cleanedCustomAction)
     
     return crud.saveChildScene(continueSession, parentScene, sceneOwnerProject, pickedChoiceIndex, generatedNextScene)
 
