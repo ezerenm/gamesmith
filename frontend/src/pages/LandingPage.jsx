@@ -1,9 +1,17 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import IdeaForm from "../components/IdeaForm";
+import { createProject } from "../api/client";
 import "../styles/layout/topbar.css";
 import "../styles/pages/landing.css";
 
 export default function LandingPage() {
+  const navigate = useNavigate();
+
+  async function handleCreate({ original_idea }) {
+    const project = await createProject(original_idea);
+    navigate(`/projects/${project.id}`);
+  }
+
   return (
     <div className="landing-page">
       <header className="top-bar landing-header">
@@ -20,7 +28,7 @@ export default function LandingPage() {
         <div className="landing-home">
           <h1>What game will you create?</h1>
           <p className="landing-subtitle">Start with an idea. Build the world from there.</p>
-          <IdeaForm />
+          <IdeaForm onCreate={handleCreate} />
         </div>
       </main>
     </div>

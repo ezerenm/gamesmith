@@ -8,6 +8,7 @@ export default function ConceptPanel({
   onRegenerate,
   onGenerate,
   regenerationBlocked = false,
+  generating = false,
   generationNotice = ""
 }) {
   if (!project) return null;
@@ -17,12 +18,12 @@ export default function ConceptPanel({
     .some((value) => typeof value === "string" && value.trim().length > 0);
   const hasOriginalIdea = typeof project.original_idea === "string"
     && project.original_idea.trim().length > 0;
-  const actionDisabled = !hasOriginalIdea || (hasConcept && regenerationBlocked);
+  const actionDisabled = generating || !hasOriginalIdea || (hasConcept && regenerationBlocked);
   const actionHelp = hasConcept && regenerationBlocked
     ? "Regeneration is unavailable because this project already has characters or scenes. You can still edit your concept."
     : !hasOriginalIdea
       ? "An original game idea is required before generating a concept."
-      : "AI concept generation is not connected yet. Your project will remain unchanged.";
+      : "Uses AI to expand your original idea. This can take a few moments.";
 
   return (
     <section className="concept-panel">
@@ -65,8 +66,9 @@ export default function ConceptPanel({
         </>
       ) : (
         <WorkspaceState
-          title="Bring your idea into focus"
+          title={generating ? "Building your concept..." : "Bring your idea into focus"}
           description="Expand your original game idea with AI into a concept you can review and edit."
+          loading={generating}
         />
       )}
 
@@ -79,7 +81,9 @@ export default function ConceptPanel({
             disabled={actionDisabled}
             aria-describedby="concept-action-help"
           >
-            {hasConcept ? "Regenerate Concept" : "Generate Concept"}
+            {generating
+              ? "Generating"
+              :hasConcept ? "Regenerate Concept" : "Generate Concept"}
           </button>
         )}
         <p id="concept-action-help" className="concept-action-help">{actionHelp}</p>
