@@ -14,7 +14,7 @@ from ..geminiService import generateJson
 
 from ..models import ContinueSceneRequest, EditSceneRequest, ErrorResponse, SceneResponse
 
-from ..prompts import buildNextScenePrompt, buildOpeningScenePrompt, sceneFieldNames, sceneSchema
+from ..prompts import buildNextScenePrompt, buildOpeningScenePrompt, buildStorySoFarText, sceneFieldNames, sceneSchema
 
 router = APIRouter(prefix="/scenes", tags=["scenes"])
 
@@ -108,7 +108,13 @@ def continueScene(continueSceneId: SceneId, continueRequest: ContinueSceneReques
 
     nextSceneCastMembers = crud.listCharacters(continueSession, sceneOwnerProject.id)
 
-    nextScenePromptText = buildNextScenePrompt(sceneOwnerProject, nextSceneCastMembers, parentScene.text, pickedChoiceText)
+    continueStoryPath = crud.getStoryPath(continueSession, parentScene)
+    # every scene from the opening down to the one the player currently is
+
+    continueStorySoFar = buildStorySoFarText(continueStoryPath)
+    # turn that path into a recap that google gemini can process
+    
+    nextScenePromptText = buildNextScenePrompt(sceneOwnerProject, nextSceneCastMembers, parentScene.text, pickedChoiceText, continueStorySoFar)
 
     generatedNextScene = generateJson(nextScenePromptText, sceneSchema, sceneFieldNames)
 
@@ -190,7 +196,11 @@ def rerollScene(rerollSceneId: SceneId, rerollSession: SceneSessionDependency):
 
         rerollChoiceText = rerollParentScene.choices[sceneToReroll.from_choice_index]["text"]
 
-        rerollPromptText = buildNextScenePrompt(rerollProject, rerollCastMembers, rerollParentScene.text, rerollChoiceText)
+        rerollStoryPath = crud.getStoryPath(rerollSession, rerollParentScene)
+
+        rerollStorySoFar = buildStorySoFarText(rerollStoryPath)
+
+        rerollPromptText = buildNextScenePrompt(rerollProject, rerollCastMembers, rerollParentScene.text, rerollChoiceText, rerollStorySoFar)
 
     rerollPromptText = rerollPromptText + "\nThe user rejected this version. DO NOT copy or reuse its sentences:\n" + sceneToReroll.text + "\n"
 

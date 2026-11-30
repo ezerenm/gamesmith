@@ -432,3 +432,30 @@ def addCustomChoice(customChoiceScene: Scene, customChoiceText: str) -> int:
 
     return newCustomChoiceIndex
 
+def getStoryPath(pathDbSession: Session, pathEndScene: Scene) -> list[Scene]:
+    # looks back up the story tree so far and gives the story back in order
+    # starts with opening
+
+    storyPathScenes = []
+
+    walkingScene = pathEndScene
+    # start at the scene the user is on
+
+    while walkingScene is not None:
+        # keep climbing until we run out of parents
+
+        storyPathScenes.insert(0, walkingScene)
+        # insert it at the front so the opening ends up first
+
+        if walkingScene.parent_scene_id is None:
+
+            walkingScene = None
+            # if there is no parent, we're at the opening scene
+
+        else:
+            
+            walkingScene = pathDbSession.get(Scene, walkingScene.parent_scene_id)
+            # moving up one step to the parent scene
+    
+    return storyPathScenes
+
