@@ -149,7 +149,53 @@ def buildOpeningScenePrompt(sceneStoryProject, castMembers):
 
     return openingSceneInstructions
 
-def buildNextScenePrompt(nextSceneProject, nextSceneCast, previousSceneText, chosenActionText):
+storySoFarSceneLimit = 6
+# only send the last six scenes so the prompt doesn't get too big
+
+def buildStorySoFarText(storyPathScenes):
+    # turns the path of scenes into a recap for google gemini
+    # storyPathScenes is opening first, then current scene last order
+
+    earlierSceneCount = len(storyPathScenes) - 1
+    # the last scene is already "what just happened" so we skip
+
+    if earlierSceneCount <= 0:
+
+        return "This is the start of the story.\n"
+        # nothing is before, so there is no recap to really give
+
+    startPosition = 0
+
+    if earlierSceneCount > storySoFarSceneLimit:
+
+        startPosition = earlierSceneCount - storySoFarSceneLimit
+        # if the story is long, skip the oldest scenes and keep just the latest six
+
+    storySoFarText = ""
+    # we buld the recap string up one scene at a time
+
+    for scenePosition in range(startPosition, earlierSceneCount):
+        # go through each of the earlier scenes in order
+
+        earlierScene = storyPathScenes[scenePosition]
+        # the scene we're currently summarizing 
+
+        nextSceneOnPath = storyPathScenes[scenePosition + 1]
+        # the scene that came after it
+
+        takenChoiceText = earlierScene.choices[nextSceneOnPath.from_choice_index]["text"]
+
+        # from_choice_index tell is which choice led to the next scene
+
+        storySoFarText = storySoFarText + "- " + earlierScene.text + "\n"
+        # add what happened in that scene contect
+
+        storySoFarText = storySoFarText + " The player chose: " + takenChoiceText + "\n"
+        # add what the player picked there
+    
+    return storySoFarText
+
+def buildNextScenePrompt(nextSceneProject, nextSceneCast, previousSceneText, chosenActionText, storySoFarText):
 
     nextCastDescription = "There are no characters yet. You may invent minor characters for the story if it makes sense / needed.\n"
 
@@ -169,6 +215,7 @@ def buildNextScenePrompt(nextSceneProject, nextSceneCast, previousSceneText, cho
         "Tone: " + nextSceneProject.tone + "\n"
         "Setting: " + nextSceneProject.setting + "\n\n"
         "Characters:\n" + nextCastDescription + "\n"
+        "Story so far (oldest first):\n" + storySoFarText + "\n"
         "What just happened:\n" + previousSceneText + "\n\n"
         "The player chose to: " + chosenActionText + "\n\n"
         "Rules:\n"

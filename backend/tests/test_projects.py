@@ -568,6 +568,56 @@ def testCustomChoiceRejectsBadInput(client, monkeypatch):
 
     assert len(strictOpeningScene["choices"]) == 2
 
+def testStorySoFarGoesIntoPrompt(client, monkeypatch):
+
+    capturedPrompts = []
+    # every prompt the fake get is saved here
+
+    def recordingGenerator(promptText, outputSchema, requiredFieldNames):
+
+        capturedPrompts.append(promptText)
+        # rememeber this prompt
+
+        if "title" in requiredFieldNames:
+
+            return {"title": "Test Game", "premise": "A test premise.", "genre": "adventure", "tone": "hopeful", "setting": "A test harbor."}
+
+        return {"text": "Scene number " + str(len(capturedPrompts)), "choices": ["Go east", "Go west"]}
+        # a different scene text every time so we can tell them apart
+    
+    monkeypatch.setattr(projectsRouter, "generateJson", recordingGenerator)
+
+    monkeypatch.setattr(scenesRouter, "generateJson", recordingGenerator)
+
+    recapProjectId = client.post(f"/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{recapProjectId}/concept", json={})
+    # prompt 1 is a concept
+
+    recapOpeningId = client.post(f"/projects/{recapProjectId}/scenes", json={}).json()["id"]
+    # "scene number 2"
+
+    recapSecondId = client.post(f"/scenes/{recapOpeningId}/continue", json={"choice_index": 0}).json()["id"]
+    # "scene number 3"
+
+    client.post(f"/scenes/{recapSecondId}/continue", json={"choice_index": 1})
+    # "scene number 4" and it should remember scene 2
+
+    latestPrompt = capturedPrompts[-1]
+    # last item in the list
+    # prompt used for scene number 4
+
+    assert "Story so far" in latestPrompt
+    # new section is in 
+
+    assert "Scene number 2" in latestPrompt
+    # opening scene in recap
+
+    assert "The player chose: Go east" in latestPrompt
+    # the players choice from the opening is remembered
+
+    assert "The player chose to: Go west" in latestPrompt
+    # the players current choice is still there like before
 
 
 
