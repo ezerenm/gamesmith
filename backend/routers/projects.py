@@ -1,15 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Response
 from sqlalchemy.orm import Session
 
 from .. import crud
-from ..database import getSession
+from ..database import getSession, utcTimestamp
 from ..errors import ApiError
 from ..geminiService import generateJson
 
 from ..models import (
-    CharacterListResponse, CreateCharactersRequest, CreateProjectRequest, EditProjectRequest, ErrorResponse, ProjectListResponse,
+    CharacterListResponse, CreateCharactersRequest, CreateProjectRequest, EditProjectRequest, ErrorResponse, ProjectExportResponse, ProjectListResponse,
     ProjectResponse, SceneResponse, WorkspaceResponse,
 )
 from ..prompts import buildCharactersPrompt, buildConceptPrompt, buildCharactersSchema, buildOpeningScenePrompt, characterListFieldNames, conceptFieldNames, conceptSchema, sceneFieldNames, sceneSchema
@@ -220,4 +220,68 @@ def deleteProject(deleteProjectId: ProjectId, projectDeleteSession: SessionDepen
         raise ApiError(404, "not_found", "Project not found.")
     
     crud.deleteProject(projectDeleteSession, projectToDelete)
+
+@router.get(
+
+    "/{exportProjectId}/export", response_model=ProjectExportResponse,
+
+    responses={**invalidInputResponse, 404: {"model": ErrorResponse}},
+
+)
+
+def exportProject(exportProjectId: ProjectId, exportSession: SessionDependency, exportResponse: Response):
+    # returns the whole project as a json file downloadable from the browser
+
+    projectToExport = crud.getProject(exportSession, exportProjectId)
+    # taking the project
+
+    if projectToExport is None:
+
+        raise ApiError(404, "not_found", "Project not found.")
+        # cannot export if there is nothing
+    
+    exportedStorySteps = []
+    # the story in reading order
+
+    if projectToExport.current_scene_id is not None:
+        # only make a story if there are scenes
+
+        currentExportScene = crud.getScene(exportSession, projectToExport.current_scene_id)
+        # the current scene the player is on 
+
+        exportStoryPath = crud.getStoryPath(exportSession, currentExportScene)
+        
+        for exportPosition in range(len(exportStoryPath)):
+            # go through all scenes on the path
+
+            exportPathScene = exportStoryPath[exportPosition]
+            # the scene we are adding currently
+
+            choiceTakenText = None
+            # this stays None for the last scene
+
+            if exportPosition + 1 < len(exportStoryPath):
+            # theres another scene after
+
+                followingPathScene = exportStoryPath[exportPosition + 1]
+                # the scene after
+
+                choiceTakenText = exportPathScene.choices[followingPathScene.from_choice_index]["text"]
+                # look for which choices got us there
+            
+            exportedStorySteps.append({"scene_id": exportPathScene.id, "text": exportPathScene.text, "choice_taken": choiceTakenText})
+            # add this step to the story
+            # append
+    
+    exportResponse.headers["Content-Disposition"] = 'attachment; filename="gamesmith-project-' + str(exportProjectId) + '.json"'
+
+    return {
+        "exported_at": utcTimestamp(),
+        "project": projectToExport,
+        "characters": crud.listCharacters(exportSession, exportProjectId),
+        "story_so_far": exportedStorySteps,
+        "all_scenes": crud.listScenes(exportSession, exportProjectId),
+
+    }
+    # everything in one json
 
