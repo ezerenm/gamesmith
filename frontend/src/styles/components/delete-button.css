@@ -1,0 +1,29 @@
+.delete-button {
+  padding: 8px 14px;
+  border: 1px solid #c0392b;
+  border-radius: 6px;
+  background: transparent;
+  color: #c0392b;
+  font: inherit;
+  cursor: pointer;
+}
+
+.delete-button:hover:not(:disabled) {
+  background: rgba(192, 57, 43, 0.1);
+}
+
+.delete-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.character-delete {
+  margin-top: 12px;
+  align-self: flex-start;
+}
+
+.workspace-danger-zone {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(192, 57, 43, 0.3);
+}

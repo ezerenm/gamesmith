@@ -1,8 +1,9 @@
 import { useState } from "react";
 import EditableText from "./EditableText";
 import "../styles/components/characters.css";
+import "../styles/components/delete-button.css";
 
-export default function CharacterCard({ character, onUpdate }) {
+export default function CharacterCard({ character, onUpdate, onDelete, deleteDisabled = false }) {
   const [expanded, setExpanded] = useState(false);
   const [activeField, setActiveField] = useState(null);
 
@@ -96,6 +97,17 @@ export default function CharacterCard({ character, onUpdate }) {
               onSave={(value) => updateField("backstory", value)}
             />
           </div>
+
+          {typeof onDelete === "function" && (
+            <button
+              type="button"
+              className="delete-button character-delete"
+              onClick={() => onDelete(character)}
+              disabled={deleteDisabled || activeField !== null}
+            >
+              Delete Character
+            </button>
+          )}
         </div>
       )}
     </article>

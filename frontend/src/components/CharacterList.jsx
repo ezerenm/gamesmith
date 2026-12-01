@@ -5,6 +5,8 @@ import "../styles/components/characters.css";
 export default function CharacterList({
   characters = [],
   onCharacterUpdate,
+  onCharacterDelete,
+  deleteDisabled = false,
   canGenerate = false,
   onGenerate,
   generating = false
@@ -23,7 +25,7 @@ export default function CharacterList({
           title={generating ? "Generating characters..." : "No characters yet"}
           description={
             canGenerate
-              ?"Generate characters to begin populating your game world."
+              ? "Generate characters to begin populating your game world."
               : "Generate a concept first. Characters are built to fit it."
           }
           actionLabel={showGenerate ? "Generate Characters" : undefined}
@@ -38,6 +40,8 @@ export default function CharacterList({
                 key={character.id}
                 character={character}
                 onUpdate={onCharacterUpdate}
+                onDelete={onCharacterDelete}
+                deleteDisabled={deleteDisabled}
               />
             ))}
           </div>
