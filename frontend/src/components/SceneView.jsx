@@ -1,7 +1,7 @@
 import EditableText from "./EditableText";
 import "../styles/components/scene-view.css";
 
-export default function SceneView({ scene, onUpdate }) {
+export default function SceneView({ scene, onUpdate, canReroll = false, onReroll, rerolling = false, disabled = false }) {
   if (!scene) {
     return (
       <article className="parchment-panel scene-view">
@@ -35,6 +35,22 @@ export default function SceneView({ scene, onUpdate }) {
             onSave={(value) => onUpdate?.(scene.id, { text: value })}
           />
         </div>
+
+        {canReroll && typeof onReroll === "function" && (
+          <div className="scene-reroll">
+            {/* only shows on the newest scene of a path ever */}
+
+            <button
+              type="button"
+              className="scene-reroll-button"
+              onClick={onReroll}
+              disabled={disabled}
+            >
+              {rerolling ? "Rewriting scene..." : "↻ Reroll this scene"}
+            </button>
+            {/* text will change while google gemini is running */}
+          </div>
+        )}
       </div>
     </article>
   );

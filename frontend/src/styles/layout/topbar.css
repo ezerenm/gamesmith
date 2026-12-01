@@ -52,3 +52,11 @@
 .projects-link { margin-left: auto; display: flex; align-items: center; min-height: 44px; font-size: 0.8rem; }
 @media (max-width: 768px) { .top-bar { padding: 12px var(--space-md); gap: 16px; } .project-context { padding-left: 16px; } }
 @media (max-width: 540px) { .top-bar { flex-wrap: wrap; } .project-context { order: 3; width: 100%; border-left: 0; border-top: 1px solid var(--border-primary); padding: 10px 0 0; } }
+
+/* Export button and putting all the projects on the right */
+.top-bar-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.top-bar-actions .projects-link { margin-left: 0; }
+.export-link { display: flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--accent-primary); border-radius: 6px; color: var(--accent-primary); font-size: 0.8rem; white-space: nowrap; transition: background 150ms ease; }
+.export-link:hover { background: var(--accent-subtle); }
+.export-link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+

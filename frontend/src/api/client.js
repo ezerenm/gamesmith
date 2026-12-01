@@ -91,3 +91,7 @@ export const updateCharacter = (characterId, changes) =>
 // null values
 export const deleteCharacter = (characterid) =>
     request(`/characters/${characterid}`, { method: "DELETE" });
+
+//---------Export---------
+
+export const exportProjectUrl = (projectId) => `${BASE}/projects/${projectId}/export`;

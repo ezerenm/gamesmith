@@ -17,6 +17,7 @@ import {
   generateCharacters,
   generateConcept,
   generateOpeningScene,
+  rerollScene,
   updateCharacter,
   updateProject,
   updateSceneText
@@ -70,6 +71,21 @@ export default function WorkspacePage() {
   }
 
   const currentScene = scenes.find((scene) => scene.id === project.current_scene_id);
+
+  let currentSceneHasNext = false;
+  // is true if theres any scene after the one we're currently at
+
+  for (const possibleNextScene of scenes) {
+    // check each scene in this project
+
+    if (currentScene && possibleNextScene.parent_scene_id === currentScene.id) {
+
+    currentSceneHasNext = true;
+    // a scene after this one is found
+
+  }
+}
+
   const hasConcept = Boolean(project.title);
   const regenerationBlocked = characters.length > 0 || scenes.length > 0;
   const hasOriginalIdea = typeof project.original_idea === "string" && project.original_idea.trim().length > 0;
@@ -152,6 +168,22 @@ export default function WorkspacePage() {
     });
   }
 
+  function handleRerollScene() {
+
+    if (!currentScene) return;
+    // there is nothing to reroll
+
+    runGeneration("reroll", async () => {
+
+      await rerollScene(currentScene.id);
+      // talks to backend for a diff version of this scene
+
+      await refresh();
+      // relods the project so the new choices and text appear
+
+    });
+  }
+
   function handleSceneUpdate(sceneId, changes) {
     saveEdit(async () => {
       const updated = await updateSceneText(sceneId, changes.text);
@@ -223,6 +255,10 @@ export default function WorkspacePage() {
                   <SceneView
                     scene={currentScene}
                     onUpdate={handleSceneUpdate}
+                    canReroll={!currentSceneHasNext}
+                    onReroll={handleRerollScene}
+                    rerolling={busy === "reroll"}
+                    disabled={busy !== null}
                   />
 
                   <ChoiceButtons
