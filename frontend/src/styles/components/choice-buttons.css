@@ -73,3 +73,108 @@
 .choice-button.selected .choice-index { background: var(--accent-primary); color: var(--bg-primary); }
 .choice-index { display: grid; place-items: center; min-width: 32px; min-height: 32px; border: 1px solid var(--border-secondary); border-radius: 3px; font-variant-numeric: tabular-nums; }
 .choice-text { min-width: 0; overflow-wrap: anywhere; }
+
+.custom-path-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: var(--space-lg) 0;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.custom-path-divider::before,
+.custom-path-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border-primary);
+}
+
+.custom-path-label {
+  display: block;
+  margin-bottom: var(--space-sm);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.custom-path-composer {
+  padding: var(--space-md);
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-secondary) 80%, var(--bg-tertiary));
+}
+
+.custom-path-composer:focus-within {
+  border-color: var(--accent-primary);
+}
+
+.custom-path-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: var(--space-sm);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.custom-path-composer textarea:focus {
+  outline: none;
+}
+
+.custom-path-composer textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.custom-path-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+}
+
+.custom-path-count {
+  padding-left: var(--space-sm);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-path-composer:has([aria-invalid="true"]) .custom-path-count {
+  color: var(--error);
+}
+
+.custom-path-submit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: var(--bg-primary);
+}
+
+.custom-path-submit:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.custom-path-submit:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 4px;
+}
+
+.custom-path-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
