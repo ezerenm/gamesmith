@@ -14,6 +14,8 @@ import ErrorMessage from "../components/ErrorMessage";
 import useProject from "../hooks/useProject";
 import {
   chooseChoice,
+  deleteCharacter,
+  deleteProject,
   generateCharacters,
   generateConcept,
   generateOpeningScene,
@@ -23,6 +25,7 @@ import {
   updateSceneText
 } from "../api/client";
 import "../styles/layout/workspace.css";
+import "../styles/components/delete-button.css";
 
 
 export default function WorkspacePage() {
@@ -33,6 +36,7 @@ export default function WorkspacePage() {
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState("");
   const [showRegenerateDialog, setShowRegenerateDialog] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   if (loading) {
     return (
@@ -200,6 +204,44 @@ export default function WorkspacePage() {
     });
   }
 
+  function handleCharacterDeleteRequest(character) {
+    if (busy) return;
+    setPendingDelete({ type: "character", character });
+  }
+
+  function handleProjectDeleteRequest() {
+    if (busy) return;
+    setPendingDelete({ type: "project" });
+  }
+
+  function handleDeleteConfirm() {
+    const target = pendingDelete;
+    setPendingDelete(null);
+    if (!target) return;
+
+    if (target.type === "character") {
+      runGeneration("delete-character", async () => {
+        await deleteCharacter(target.character.id);
+        setCharacters((previous) => previous.filter((character) => character.id !== target.character.id));
+      });
+    } else {
+      runGeneration("delete-project", async () => {
+        await deleteProject(project.id);
+        navigate("/projects");
+      });
+    }
+  }
+
+  const deleteDialogText = pendingDelete?.type === "character"
+    ? {
+        title: `Delete ${pendingDelete.character.name}?`,
+        message: "Character will be permanently deleted. Scenes already mentioning this character will not be affected. This cannot be undone."
+      }
+    : {
+        title: "Delete this project?",
+        message: "Project will be permanently deleted, including concept, all characters, and scenes. This cannot be undone."
+      }
+
   return (
     <>
       <TopBar project={project} />
@@ -221,10 +263,23 @@ export default function WorkspacePage() {
           <CharacterList
             characters={characters}
             onCharacterUpdate={handleCharacterUpdate}
+            onCharacterDelete={handleCharacterDeleteRequest}
+            deleteDisabled={busy !== null}
             canGenerate={hasConcept}
             onGenerate={handleGenerateCharacters}
             generating={busy === "characters"}
           />
+
+          <div className="workspace-danger-zone">
+            <button
+              type="button"
+              className="delete-button"
+              onClick={handleProjectDeleteRequest}
+              disabled={busy !== null}
+            >
+              {busy === "delete-project" ? "Deleting..." : "Delete Project"}
+            </button>
+          </div>
         </aside>
 
         <main className="workspace-main">
@@ -290,7 +345,16 @@ export default function WorkspacePage() {
             confirmLabel="Regenerate"
             onConfirm={handleRegenerateConfirm}
             onCancel={() => setShowRegenerateDialog(false)}  
-            />
+          />
+
+          <ConfirmDialog
+            open={pendingDelete !== null}
+            title={deleteDialogText.title}
+            message={deleteDialogText.message}
+            confirmLabel="Delete"
+            onConfirm={handleDeleteConfirm}
+            onCancel={() => setPendingDelete(null)}
+          />
         </main>
       </div>
     </>
