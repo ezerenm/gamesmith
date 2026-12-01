@@ -1,14 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { mockProjectList } from "../api/mockData";
+import { listProjects } from "../api/client";
 import "../styles/layout/topbar.css";
 import "../styles/pages/project-list.css";
-
-//swap for client.js later
-function fetchProjects() {
-  return Promise.resolve(structuredClone(mockProjectList));
-}
 
 const FALLBACK_ERROR = "We couldn't load your projects. Please try again.";
 
@@ -98,7 +93,7 @@ export default function ProjectListPage() {
 
   useEffect(() => {
     let active = true;
-    fetchProjects()
+    listProjects()
       .then((data) => {
         if (!active) return;
         const list = Array.isArray(data?.projects) ? data.projects : [];

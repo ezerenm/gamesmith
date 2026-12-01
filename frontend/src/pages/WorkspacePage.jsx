@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 
 import TopBar from "../components/TopBar";
 import ConceptPanel from "../components/ConceptPanel";
@@ -8,71 +9,103 @@ import SceneHistory from "../components/SceneHistory";
 import ChoiceButtons from "../components/ChoiceButtons";
 import ConfirmDialog from "../components/ConfirmDialog";
 import WorkspaceState from "../components/WorkspaceState";
+import ErrorMessage from "../components/ErrorMessage";
 
-import { mockWorkspace } from "../api/mockData";
+import useProject from "../hooks/useProject";
+import {
+  chooseChoice,
+  generateCharacters,
+  generateConcept,
+  generateOpeningScene,
+  updateCharacter,
+  updateProject,
+  updateSceneText
+} from "../api/client";
 import "../styles/layout/workspace.css";
 
 
 export default function WorkspacePage() {
-  // Mock project data
-  const [project, setProject] = useState(() => ({
-    ...mockWorkspace.project
-  }));
+  const { id } = useParams();
+  const navigate = useNavigate();
 
-  // Mock character data
-  const [characters, setCharacters] = useState(() =>
-    mockWorkspace.characters.map((character) => ({
-      ...character,
-      traits: [...character.traits]
-    }))
-  );
+  const { project, characters, scenes, loading, error, retry, refresh, setProject, setCharacters, setScenes } = useProject(id);
+  const [busy, setBusy] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [showRegenerateDialog, setShowRegenerateDialog] = useState(false);
 
-  // Mock scene data
-  const [scenes, setScenes] = useState(() =>
-    mockWorkspace.scenes.map((scene) => ({
-      ...scene,
-      choices: scene.choices.map((choice) => ({ ...choice }))
-    }))
-  );
+  if (loading) {
+    return (
+    <>
+      <TopBar project={null} />
+      <div className="workspace-layout">
+        <main className="workspace-main">
+          <WorkspaceState
+            loading
+            title="Loading..."
+            description="Fetching your project details..."
+          />
+        </main>
+      </div>
+    </>
+    );
+  }
 
-  // Track which scene the user is viewing
-  const [currentSceneId, setCurrentSceneId] = useState(
-    mockWorkspace.project.current_scene_id
-  );
+  if (error) {
+    const notFound = error.status === 404 || error.status === 400;
+    return (
+      <>
+        <TopBar project={null} />
+        <div className="workspace-layout">
+          <main className="workspace-main">
+            <WorkspaceState
+              title={notFound ? "Project not found" : "Couldn't load this project"}
+              description={notFound ? "The project you're looking for doesn't exist." : error.message}
+              actionLabel={notFound ? "Back to All Projects" : "Try Again"}
+              onAction={notFound ? () => navigate("/projects") : retry}
+            />
+          </main>
+        </div>
+      </>
+    );
+  }
 
-  // Track mock choice selections
-  const [selectedChoices, setSelectedChoices] = useState({});
-
-  // Find the currently displayed scene
-  const currentScene = scenes.find(
-    (scene) => scene.id === currentSceneId
-  );
-
-  // Get the selected choice for the current scene
-  const selectedChoice =
-    selectedChoices[currentSceneId] ??
-    currentScene?.selected_choice ??
-    null;
-
-  const [showRegenerateDialog, setShowRegenerateDialog] =
-    useState(false);
-
-  const [generationNotice, setGenerationNotice] = useState("");
+  const currentScene = scenes.find((scene) => scene.id === project.current_scene_id);
+  const hasConcept = Boolean(project.title);
   const regenerationBlocked = characters.length > 0 || scenes.length > 0;
-  const hasOriginalIdea = typeof project.original_idea === "string"
-    && project.original_idea.trim().length > 0;
+  const hasOriginalIdea = typeof project.original_idea === "string" && project.original_idea.trim().length > 0;
+
+  async function runGeneration(action,task) {
+    if (busy) return;
+    setBusy(action);
+    setActionError("");
+    try {
+      await task();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveEdit(task) {
+    setActionError("");
+    try {
+      await task();
+    } catch (err) {
+      setActionError(err.message);
+    }
+  }
 
   function handleGenerateRequest() {
     if (!hasOriginalIdea) return;
-
-    // Future integration: POST /projects/{id}/concept uses the saved original_idea.
-    // Only a successful API response should update the generated concept fields.
-    setGenerationNotice("Concept generation is not connected yet. Your project has not been changed.");
+    runGeneration("concept", async () => {
+      const updatedProject = await generateConcept(project.id);
+      setProject(updatedProject);
+    });
   }
 
   function handleRegenerateRequest() {
     if (regenerationBlocked || !hasOriginalIdea) return;
-    setGenerationNotice("");
     setShowRegenerateDialog(true);
   }
 
@@ -82,54 +115,57 @@ export default function WorkspacePage() {
     handleGenerateRequest();
   }
 
-  // Update project information
   function handleProjectUpdate(changes) {
-    setProject((previous) => ({
-      ...previous,
-      ...changes
-    }));
+    saveEdit(async () => {
+      setProject(await updateProject(project.id, changes));
+    });
   }
 
-  // Update a specific character
+  function handleGenerateCharacters() {
+    runGeneration("characters", async () => {
+      const { characters: newCharacters } = await generateCharacters(project.id, 3);
+      setCharacters((previous) => [...previous, ...newCharacters]);
+    });
+  }
+
   function handleCharacterUpdate(characterId, changes) {
-    setCharacters((previous) =>
-      previous.map((character) =>
-        character.id === characterId
-          ? { ...character, ...changes }
-          : character
-      )
-    );
+    saveEdit(async () => {
+      const updated = await updateCharacter(characterId, changes);
+      setCharacters((previous) => 
+        previous.map((character) => (character.id === updated.id ? updated : character))
+      );
+    });
   }
 
-  // Update a specific scene
-  function handleSceneUpdate(sceneId, changes) {
-    setScenes((previous) =>
-      previous.map((scene) =>
-        scene.id === sceneId
-          ? { ...scene, ...changes }
-          : scene
-      )
-    );
+  function handleGenerateOpeningScene() {
+    runGeneration("scene", async () => {
+      await generateOpeningScene(project.id);
+      await refresh();
+    });
   }
 
-  // Handle narrative choice selection
   function handleChoiceSelect(choiceIndex) {
-    setSelectedChoices((previous) => ({
-      ...previous,
-      [currentSceneId]: choiceIndex
-    }));
-
-    console.log("Selected choice:", choiceIndex);
+    if (!currentScene) return;
+    runGeneration("choice", async () => {
+      await chooseChoice(currentScene.id, choiceIndex);
+      await refresh();
+    });
   }
 
-  // Navigate to a previous scene
-  function handleSceneSelect(sceneId) {
-    setCurrentSceneId(sceneId);
+  function handleSceneUpdate(sceneId, changes) {
+    saveEdit(async () => {
+      const updated = await updateSceneText(sceneId, changes.text);
+      setScenes((previous) =>
+        previous.map((scene) => (scene.id === updated.id ? updated : scene))
+      );
+    });
+  }
 
-    setProject((previous) => ({
-      ...previous,
-      current_scene_id: sceneId
-    }));
+  function handleSceneSelect(sceneId) {
+    if (busy || sceneId === project.current_scene_id) return;
+    saveEdit(async () => {
+      setProject(await updateProject(project.id, { current_scene_id: sceneId }));
+    });
   }
 
   return (
@@ -144,26 +180,41 @@ export default function WorkspacePage() {
             onRegenerate={handleRegenerateRequest}
             onGenerate={handleGenerateRequest}
             regenerationBlocked={regenerationBlocked}
-            generationNotice={generationNotice}
+            generating={busy === "concept"}
+            generationNotice={
+              busy === "concept" ? "Generating your concept. This can take a few moments." : ""
+            }
           />
-
+          
           <CharacterList
             characters={characters}
             onCharacterUpdate={handleCharacterUpdate}
+            canGenerate={hasConcept}
+            onGenerate={handleGenerateCharacters}
+            generating={busy === "characters"}
           />
         </aside>
 
         <main className="workspace-main">
+          <ErrorMessage message={actionError} onDismiss={() => setActionError("")} />
+
           {scenes.length === 0 ? (
             <WorkspaceState
-              title="Your Story Awaits"
-              description="Your game world is ready for its first chapter. Generate an opening scene to begin shaping the narrative."
+              title={busy === "scene" ? "Writing opening scene..." : "Your story Awaits"}
+              description={
+                hasConcept
+                ? "Your game world is ready. Generate an opening scene."
+                : "Generate a concept first. Your opening scene is built from it."
+              }
+              actionLabel={hasConcept ? "Generate opening scene" : undefined}
+              onAction={handleGenerateOpeningScene}
+              loading={busy === "scene"}
             />
           ) : (
             <>
               <SceneHistory
                 scenes={scenes}
-                currentSceneId={currentSceneId}
+                currentSceneId={project.current_scene_id}
                 onSelect={handleSceneSelect}
               />
 
@@ -176,14 +227,21 @@ export default function WorkspacePage() {
 
                   <ChoiceButtons
                     choices={currentScene.choices ?? []}
-                    selectedChoice={selectedChoice}
+                    selectedChoice={currentScene.selected_choice}
                     onSelect={handleChoiceSelect}
+                    loading={busy !== null}
                   />
+
+                  {busy === "choice" && (
+                    <p className="concept-action-help" role="status">
+                      Writing the next scene. This can take a minute.
+                    </p>
+                  )}
                 </>
               ) : (
                 <WorkspaceState
                   title="Scene unavailable"
-                  description="This scene could not be found. Select a scene from Story History to continue."
+                  description="Scene couldn't be found. Select from history to continue."  
                 />
               )}
             </>
@@ -192,11 +250,11 @@ export default function WorkspacePage() {
           <ConfirmDialog
             open={showRegenerateDialog}
             title="Regenerate your concept?"
-            message="GameSmith will create a new interpretation of your original game idea. Your current generated concept may be replaced, including any manual edits."
+            message="GameSmith will create a new interpretation of your original game idea. The current concept may be replaced, including manual edits."
             confirmLabel="Regenerate"
             onConfirm={handleRegenerateConfirm}
-            onCancel={() => setShowRegenerateDialog(false)}
-          />
+            onCancel={() => setShowRegenerateDialog(false)}  
+            />
         </main>
       </div>
     </>

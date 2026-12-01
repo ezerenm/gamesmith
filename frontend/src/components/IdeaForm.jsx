@@ -39,8 +39,8 @@ export default function IdeaForm({ onCreate }) {
       // Integration boundary: POST /projects with original_idea.
       // The caller navigates only after receiving a real project ID.
       await onCreate({ original_idea: idea });
-    } catch {
-      setError("We couldn't create your project. Your idea is still here. Please try again.");
+    } catch (err) {
+      setError(err?.message || "We couldn't create your project. Your idea is still here. Please try again.");
     } finally {
       submitting.current = false;
       setCreating(false);

@@ -4,8 +4,13 @@ import "../styles/components/characters.css";
 
 export default function CharacterList({
   characters = [],
-  onCharacterUpdate
+  onCharacterUpdate,
+  canGenerate = false,
+  onGenerate,
+  generating = false
 }) {
+  const showGenerate = canGenerate && typeof onGenerate === "function";
+
   return (
     <section className="character-list">
       <div className="character-list-heading">
@@ -15,19 +20,39 @@ export default function CharacterList({
 
       {characters.length === 0 ? (
         <WorkspaceState
-          title="No characters yet"
-          description="Generate characters to begin populating your game world."
+          title={generating ? "Generating characters..." : "No characters yet"}
+          description={
+            canGenerate
+              ?"Generate characters to begin populating your game world."
+              : "Generate a concept first. Characters are built to fit it."
+          }
+          actionLabel={showGenerate ? "Generate Characters" : undefined}
+          onAction={onGenerate}
+          loading={generating}
         />
       ) : (
-        <div className="character-cards">
-          {characters.map((character) => (
-            <CharacterCard
-              key={character.id}
-              character={character}
-              onUpdate={onCharacterUpdate}
-            />
-          ))}
-        </div>
+        <>
+          <div className="character-cards">
+            {characters.map((character) => (
+              <CharacterCard
+                key={character.id}
+                character={character}
+                onUpdate={onCharacterUpdate}
+              />
+            ))}
+          </div>
+
+          {showGenerate && (
+            <button
+              type="button"
+              className="concept-regenerate-button character-generate-more"
+              onClick={onGenerate}
+              disabled={generating}
+            >
+              {generating ? "Creating characters..." : "+ Generate More Characters"}
+            </button>
+          )}
+        </>
       )}
     </section>
   );
