@@ -619,5 +619,62 @@ def testStorySoFarGoesIntoPrompt(client, monkeypatch):
     assert "The player chose to: Go west" in latestPrompt
     # the players current choice is still there like before
 
+def testExportProject(client, monkeypatch):
+
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+    
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeSceneGenerator)
+
+    exportProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    emptyExport = client.get(f"/projects/{exportProjectId}/export").json()
+    # no scenes just yet
+
+    assert emptyExport["story_so_far"] == []
+
+    client.post(f"/projects/{exportProjectId}/concept", json={})
+
+    client.post(f"/projects/{exportProjectId}/characters", json={"count": 1})
+
+    exportOpeningId = client.post(f"/projects/{exportProjectId}/scenes", json={}).json()["id"]
+
+    client.post(f"/scenes/{exportOpeningId}/continue", json={"choice_index": 1})
+    # side branch which shouldn't be in story_so_far
+
+    exportMiddleId = client.post(f"/scenes/{exportOpeningId}/continue", json={"choice_index": 0}).json()["id"]
+
+    exportLastId = client.post(f"/scenes/{exportMiddleId}/continue", json={"choice_index": 1}).json()["id"]
+
+    exportResponse = client.get(f"/projects/{exportProjectId}/export")
+
+    assert exportResponse.status_code == 200
+
+    assert "attachment" in exportResponse.headers["content-disposition"]
+    # the browser the user is using will download it
+
+    exportedData = exportResponse.json()
+
+    assert len(exportedData["characters"]) == 1
+
+    assert len(exportedData["all_scenes"]) == 4
+    # side branch is included here
+
+    exportedStory = exportedData["story_so_far"]
+
+    assert len(exportedStory) == 3
+    # only the path the player is on is here
+
+    assert exportedStory[0]["scene_id"] == exportOpeningId
+
+    assert exportedStory[0]["choice_taken"] == "Board the ship"
+
+    assert exportedStory[1]["choice_taken"] == "Follow the stranger"
+
+    assert exportedStory[2]["scene_id"] == exportLastId
+
+    assert exportedStory[2]["choice_taken"] is None
+
+    assert client.get("/projects/999999/export").status_code == 404
+
 
 

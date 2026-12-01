@@ -128,6 +128,24 @@ class WorkspaceResponse(BaseModel):
     characters: list[CharacterResponse]
     scenes: list[SceneResponse]
 
+class StoryStepResponse(BaseModel):
+    # one step of the story in reading order
+
+    scene_id: int
+    text: str
+    choice_taken: str | None
+    # what the player picked to leave the scene
+    # the last one should be None
+
+class ProjectExportResponse(BaseModel):
+    # everything about a project in one download
+
+    exported_at: datetime
+    project: ProjectResponse
+    characters: list[CharacterResponse]
+    story_so_far: list[StoryStepResponse]
+    all_scenes: list[SceneResponse]
+
 
 class ErrorResponse(BaseModel):
     error: str
