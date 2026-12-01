@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { exportProjectUrl } from "../api/client";
+
 import "../styles/layout/topbar.css";
 
 export default function TopBar({ project }) {
@@ -17,9 +19,20 @@ export default function TopBar({ project }) {
         </span>
       </div>
 
+      <div className="top-bar-actions">
+        {/* groups the buttons on the right side */}
+
+        {project?.id && (
+          <a href={exportProjectUrl(project.id)} className="export-link">
+            Export
+          </a>
+        )}
+        {/* only shows when a project is open */}
+
       <Link to="/projects" className="projects-link">
         All Projects
       </Link>
+      </div>
     </header>
   );
 }
