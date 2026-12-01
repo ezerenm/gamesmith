@@ -25,7 +25,7 @@ import {
   updateSceneText
 } from "../api/client";
 import "../styles/layout/workspace.css";
-import "../styles/components/delete-button.css"
+import "../styles/components/delete-button.css";
 
 
 export default function WorkspacePage() {
@@ -219,7 +219,7 @@ export default function WorkspacePage() {
     setPendingDelete(null);
     if (!target) return;
 
-    if(target.type === "character") {
+    if (target.type === "character") {
       runGeneration("delete-character", async () => {
         await deleteCharacter(target.character.id);
         setCharacters((previous) => previous.filter((character) => character.id !== target.character.id));
@@ -228,7 +228,7 @@ export default function WorkspacePage() {
       runGeneration("delete-project", async () => {
         await deleteProject(project.id);
         navigate("/projects");
-      })
+      });
     }
   }
 
