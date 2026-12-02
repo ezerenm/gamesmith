@@ -16,7 +16,7 @@ export default function SceneHistory({
           <button
             key={scene.id}
             type="button"
-            aria-label={`Go to scene ${scene.id}`}
+            aria-label={`Go to scene ${index + 1}`}
             className={`history-item ${
               scene.id === currentSceneId ? "active" : ""
             }`}
