@@ -80,6 +80,24 @@ def buildCharactersPrompt(storyProject, takenNames, characterCount):
         namesAlreadyUsed = ", ".join(takenNames)
     # turns ["Dude", "Bro"] into "Dude, Bro"
 
+    leadCharacterRule = ""
+    # extra rule about the main character from the premise
+
+    if len(takenNames) == 0:
+        # the first group of characters, so the hero isn't made yet
+
+        leadCharacterRule = (
+            "- the FIRST character must be the main character as described in the premise\n"
+            "- if the premise gives that character a name, use that exact name and do not rename them\n"
+            "if the premise does not name them, give them a name that fits the setting\n"
+
+        )
+
+    else:
+        # hero already exists
+
+        leadCharacterRule = "- the main character from the premise already exists, do not create another version of them\n"
+
     characterInstructions = (
         "You are a genius game designer creating characters for a game.\n"
         "Create exactly " + str(characterCount) + " new characters that fit this game.\n\n"
@@ -93,7 +111,7 @@ def buildCharactersPrompt(storyProject, takenNames, characterCount):
         "- name: a first name and last name that fits the setting\n"
         "- role: 1 to 3 words describing their part in the story, like \"first mate\" or \"rival captain\"\n"
         "- traits: exactly 3 personality traits, one or two words each\n"
-        "- backstory: 1 to 2 sentences that connect them to the premise\n"
+        "- backstory: 1 to 2 sentences that connect them to the premise\n" + leadCharacterRule +
         "Give the characters different roles so the cast feels varied."
 
     )

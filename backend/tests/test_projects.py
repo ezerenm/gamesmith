@@ -676,5 +676,51 @@ def testExportProject(client, monkeypatch):
 
     assert client.get("/projects/999999/export").status_code == 404
 
+def testCharacterPromptKeepsMainCharacter(client, monkeypatch):
+
+    leadCastPrompts = []
+    # every characters prompt gets saved
+
+    def recordingCastGenerator(promptText, outputSchema, requiredFieldNames):
+
+        if "title" in requiredFieldNames:
+
+            return {"title": "Test Tide", "premise": "Captain Elena, a disgraced pirate, hunts for her missing crew.", "genre": "horror", "tone": "mysterious", "setting": "A haunted harbor."}
+            # the premise names the hero on purpose
+        
+        leadCastPrompts.append(promptText)
+        # only the charaacter prompts are here
+
+        return {"characters": [{"name": "Name " + str(len(leadCastPrompts)), "role": "sailor", "traits": ["brave", "loud", "cool"], "backstory": "A test backstory."}]}
+        # a new name very time so the names dont get confused with each other
+    
+    monkeypatch.setattr(projectsRouter, "generateJson", recordingCastGenerator)
+
+    heroProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{heroProjectId}/concept", json={})
+
+    client.post(f"/projects/{heroProjectId}/characters", json={"count": 1})
+    # the first batch
+
+    client.post(f"/projects/{heroProjectId}/characters", json={"count": 1})
+    # the second batch, with one character in the cast
+
+    firstCastPrompt = leadCastPrompts[0]
+
+    secondCastPrompt = leadCastPrompts[1]
+
+    assert "Captain Elena" in firstCastPrompt
+    # the premise with the hero's name already in the prompt
+
+    assert "FIRST character must be the main character" in firstCastPrompt
+    # the first batch has a rule about the hero
+
+    assert "use that exact name" in firstCastPrompt
+
+    assert "FIRST character must be the main character" not in secondCastPrompt
+    # second batch shouldn't need to make the hero again
+
+    assert "do not create another version of them" in secondCastPrompt
 
 
