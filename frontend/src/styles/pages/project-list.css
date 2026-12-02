@@ -257,3 +257,9 @@
   .project-card-link { padding: 20px; }
   .project-list-state { padding: var(--space-lg); }
 }
+
+/* Import button */
+.project-list-nav { display: flex; align-items: center; gap: 12px; }
+.project-list-nav .projects-link { margin-left: 0; }
+.import-button { background: transparent; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.import-button:disabled { opacity: 0.55; cursor: not-allowed; }

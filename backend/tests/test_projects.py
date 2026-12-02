@@ -723,4 +723,112 @@ def testCharacterPromptKeepsMainCharacter(client, monkeypatch):
 
     assert "do not create another version of them" in secondCastPrompt
 
+def testImportRebuildsExportedProject(client, monkeypatch): 
 
+    monkeypatch.setattr(projectsRouter, "generateJson", fakeSceneGenerator)
+
+    monkeypatch.setattr(scenesRouter, "generateJson", fakeSceneGenerator)
+
+    originalProjectId = client.post("/projects", json={"original_idea": "Pirates"}).json()["id"]
+
+    client.post(f"/projects/{originalProjectId}/concept", json={})
+
+    client.post(f"/projects/{originalProjectId}/characters", json={"count": 1})
+
+    originalOpeningId = client.post(f"/projects/{originalProjectId}/scenes", json={}).json()["id"]
+
+    client.post(f"/scenes/{originalOpeningId}/continue", json={"choice_index": 1})
+    # a side branch
+    # so the file has a tree and not just a line
+
+    originalMiddleId = client.post(f"/scenes/{originalOpeningId}/continue", json={"choice_index": 0}).json()["id"]
+
+    client.post(f"/scenes/{originalMiddleId}/continue", json={"choice_index": 1})
+
+    exportedFile = client.get(f"/projects/{originalProjectId}/export").json()
+    # what the Export button downloads
+
+    importResponse = client.post("/projects/import", json=exportedFile)
+
+    assert importResponse.status_code == 201
+
+    importedProject = importResponse.json()
+
+    assert importedProject["id"] != originalProjectId
+    # it's a new project
+    # it is not an overwrite of a project
+
+    assert importedProject["title"] == "Test Game"
+
+    importedWorkspace = client.get(f"/projects/{importedProject['id']}").json()
+
+    assert len(importedWorkspace["characters"]) == 1
+
+    assert importedWorkspace["characters"][0]["name"] == "Korra Vain"
+
+    assert len(importedWorkspace["scenes"]) == 4
+    # side branch included
+
+    for importedSceneRow in importedWorkspace["scenes"]:
+
+        assert importedSceneRow["project_id"] == importedProject["id"]
+        # every scene belongs to the new project
+
+    reExportedFile = client.get(f"/projects/{importedProject['id']}/export").json()
+
+    originalStorySteps = exportedFile["story_so_far"]
+
+    importedStorySteps = reExportedFile["story_so_far"]
+
+    assert len(importedStorySteps) == len(originalStorySteps)
+
+    for stepPosition in range(len(originalStorySteps)):
+        # the same storu and choices
+
+        assert importedStorySteps[stepPosition]["text"] == originalStorySteps[stepPosition]["text"]
+
+        assert importedStorySteps[stepPosition]["choice_taken"] == originalStorySteps[stepPosition]["choice_taken"]
+
+    assert len(client.get("/projects").json()["projects"]) == 2
+    # the original is still there
+
+def testImportRejectsBrokenFiles(client):
+
+    notAnExportResponse = client.post("/projects/import", json={"hello": "world"})
+    # no project parts
+
+    assert notAnExportResponse.status_code == 400
+
+    assert notAnExportResponse.json()["message"] == "This file isn't a valid GameSmith export."
+
+    missingParentFile = {
+
+        "project": {"original_idea": "Pirates", "current_scene_id": 2},
+
+        "all_scenes": [
+
+            {"id": 2, "parent_scene_id": 1, "from_choice_index": 0, "text": "Orphan scene.", "choices": [], "selected_choice": None},
+        ],
+
+    }
+    # scene 2 says its parent is scene 1, but scene 1 isn't in the file
+
+    assert client.post("/projects/import", json=missingParentFile).status_code == 400
+
+    missingCurrentFile = {
+
+        "project": {"original_idea": "Pirates", "current_scene_id": 99},
+
+        "all_scenes": [
+
+            {"id": 1, "parent_scene_id": None, "from_choice_index": None, "text": "Opening.", "choices": [], "selected_choice": None},
+
+        ],
+
+    }
+    # points at scene 99, which doesnt even exist
+
+    assert client.post("/projects/import", json=missingCurrentFile).status_code == 400
+
+    assert client.get("/projects").json() == {"projects": []}
+    # nothing got partially saved from the broken files

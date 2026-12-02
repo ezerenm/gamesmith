@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
-import { listProjects } from "../api/client";
+import { importProject, listProjects } from "../api/client";
+import ErrorMessage from "../components/ErrorMessage";
 import "../styles/layout/topbar.css";
 import "../styles/pages/project-list.css";
 
@@ -91,6 +92,13 @@ export default function ProjectListPage() {
   // Bumped by "Try again" to re-run the load effect.
   const [attempt, setAttempt] = useState(0);
 
+  const navigate = useNavigate();
+  const importFileInput = useRef(null);
+  // the hidden file picker
+
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+
   useEffect(() => {
     let active = true;
     listProjects()
@@ -112,6 +120,51 @@ export default function ProjectListPage() {
     };
   }, [attempt]);
 
+  async function handleImportFileChosen(event) {
+
+    const chosenImportFile = event.target.files[0];
+    // the file the user picked
+
+    event.target.value = "";
+    // reset the picker so then we can choose the same file again and it should still work
+
+    if (!chosenImportFile) return;
+    // they closed the picker wihtout choosing
+
+    setImportError("");
+    setImporting(true);
+
+    let parsedImportData;
+    // filled in when the file is read
+
+    try {
+
+      parsedImportData = JSON.parse(await chosenImportFile.text());
+      // read the file and turn the text into an object
+
+    } catch {
+
+      setImportError("That file isn't valid JSON. Pick a file from the Export button.");
+      setImporting(false);
+
+      return;
+    }
+
+    try {
+
+      const importedProject = await importProject(parsedImportData);
+
+      navigate(`/projects/${importedProject.id}`);
+      // open the rebult project asap
+
+    } catch (err) {
+
+      setImportError(err.message);
+      setImporting(false);
+
+    }
+  }
+  
   function handleRetry() {
     setLoading(true);
     setError("");
@@ -163,9 +216,27 @@ export default function ProjectListPage() {
           <span className="brand-icon" aria-hidden="true">G</span>
           GameSmith
         </Link>
-        <nav aria-label="Main navigation">
+        <nav aria-label="Main navigation" className="project-list-nav">
+          <button
+          type="button"
+          className="export-link import-button"
+          onClick={() => importFileInput.current?.click()}
+          disabled={importing}
+        >
+          {importing ? "Importing..." : "Import"}
+        </button>
+        {/* opens the hidden file picker */}
+
+        <input
+          ref={importFileInput}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleImportFileChosen}
+          hidden
+        />
           <Link to="/" className="projects-link">New Project</Link>
         </nav>
+        
       </header>
 
       <main className="project-list-main" aria-busy={loading}>
@@ -185,6 +256,8 @@ export default function ProjectListPage() {
             </Link>
           )}
         </div>
+
+        <ErrorMessage message={importError} onDismiss={() => setImportError("")} />
 
         {content}
       </main>

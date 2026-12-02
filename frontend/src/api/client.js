@@ -95,3 +95,7 @@ export const deleteCharacter = (characterid) =>
 //---------Export---------
 
 export const exportProjectUrl = (projectId) => `${BASE}/projects/${projectId}/export`;
+
+//---------Import---------
+export const importProject = (exportedFileData) =>
+    request("/projects/import", { method: "POST", body: exportedFileData });

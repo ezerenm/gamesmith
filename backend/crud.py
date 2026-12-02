@@ -459,3 +459,107 @@ def getStoryPath(pathDbSession: Session, pathEndScene: Scene) -> list[Scene]:
     
     return storyPathScenes
 
+def importProject(importDbSession: Session, importedFileData) -> Project:
+    # rebuilds an entire project from the exported file
+    # everything is saved in one go
+    # if something is wrong / breaks, nothing is saved at all
+
+    importTimestamp = utcTimestamp()
+
+    importedProjectFields = importedFileData.project
+    # the project part of the file
+
+    rebuiltProject = Project(
+
+        original_idea=importedProjectFields.original_idea,
+        title=importedProjectFields.title,
+        premise=importedProjectFields.premise,
+        genre=importedProjectFields.genre,
+        tone=importedProjectFields.tone,
+        setting=importedProjectFields.setting,
+        created_at=importTimestamp,
+        updated_at=importTimestamp,
+
+    )
+
+    oldToNewSceneIds = {}
+    # old scene if from the file to
+    # new scene id in our databae 
+
+    try:
+
+        importDbSession.add(rebuiltProject)
+
+        importDbSession.flush()
+        # flush gives the project its new id 
+
+        for importedCharacter in importedFileData.characters:
+
+            rebuiltCharacter = Character(
+
+                project_id=rebuiltProject.id,
+                name=importedCharacter.name,
+                role=importedCharacter.role,
+                traits=importedCharacter.traits,
+                backstory=importedCharacter.backstory,
+
+            )
+
+            importDbSession.add(rebuiltCharacter)
+        
+        for importedScene in importedFileData.all_scenes:
+            # parents should always come before the child in the file
+
+            newParentSceneId = None
+            # will stay None for the opening scene
+
+            if importedScene.parent_scene_id is not None:
+
+                newParentSceneId = oldToNewSceneIds[importedScene.parent_scene_id]
+                # swap the old parent id for the newest one
+
+            rebuiltChoices = []
+
+            for importedChoice in importedScene.choices:
+
+                rebuiltChoices.append({"index": importedChoice.index, "text": importedChoice.text})
+                # plain dicts the database stores
+
+            rebuiltScene = Scene(
+
+                project_id=rebuiltProject.id,
+                parent_scene_id=newParentSceneId,
+                from_choice_index=importedScene.from_choice_index,
+                text=importedScene.text,
+                choices=rebuiltChoices,
+                selected_choice=importedScene.selected_choice,
+
+            )
+
+            importDbSession.add(rebuiltScene)
+
+            importDbSession.flush()
+            # gives the scene its new id so its children can use it to find them
+
+            oldToNewSceneIds[importedScene.id] = rebuiltScene.id
+
+        if importedProjectFields.current_scene_id is not None:
+
+            rebuiltProject.current_scene_id = oldToNewSceneIds[importedProjectFields.current_scene_id]
+            # put the player back on the same scene they were on
+        
+        importDbSession.commit()
+
+        importDbSession.refresh(rebuiltProject)
+
+    except Exception:
+
+        importDbSession.rollback()
+        # indo the partially built project
+
+        raise
+
+    return rebuiltProject
+
+    
+
