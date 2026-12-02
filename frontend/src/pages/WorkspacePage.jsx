@@ -14,6 +14,7 @@ import ErrorMessage from "../components/ErrorMessage";
 import useProject from "../hooks/useProject";
 import {
   chooseChoice,
+  customAction,
   deleteCharacter,
   deleteProject,
   generateCharacters,
@@ -99,7 +100,7 @@ export default function WorkspacePage() {
     setBusy(action);
     setActionError("");
     try {
-      await task();
+      return await task();
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -169,6 +170,15 @@ export default function WorkspacePage() {
     runGeneration("choice", async () => {
       await chooseChoice(currentScene.id, choiceIndex);
       await refresh();
+    });
+  }
+
+  function handleCustomAction(text) {
+    if (!currentScene) return;
+    return runGeneration("choice", async () => {
+      await customAction(currentScene.id, text);
+      await refresh();
+      return true;
     });
   }
 
@@ -317,9 +327,11 @@ export default function WorkspacePage() {
                   />
 
                   <ChoiceButtons
+                    key={`${id}:${currentScene.id}`}
                     choices={currentScene.choices ?? []}
                     selectedChoice={currentScene.selected_choice}
                     onSelect={handleChoiceSelect}
+                    onCustomAction={handleCustomAction}
                     loading={busy !== null}
                   />
 
