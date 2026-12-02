@@ -31,6 +31,9 @@ def registerErrorHandlers(app: FastAPI) -> None:
         message = "Please enter a game idea."
         if any(error["loc"][0] == "path" for error in exception.errors()):
             message = "Please provide a valid project ID."
+        if request.url.path.endswith("/import"):
+            message = "This file isn't a valid GameSmith export."
+            # import gets its own message instead of the one about the game idea
         return JSONResponse(
             status_code=400, content={"error": "invalid_input", "message": message}
         )

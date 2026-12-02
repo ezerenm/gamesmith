@@ -9,7 +9,7 @@ from ..errors import ApiError
 from ..geminiService import generateJson
 
 from ..models import (
-    CharacterListResponse, CreateCharactersRequest, CreateProjectRequest, EditProjectRequest, ErrorResponse, ProjectExportResponse, ProjectListResponse,
+    CharacterListResponse, CreateCharactersRequest, CreateProjectRequest, EditProjectRequest, ErrorResponse, ImportProjectRequest, ProjectExportResponse, ProjectListResponse,
     ProjectResponse, SceneResponse, WorkspaceResponse,
 )
 from ..prompts import buildCharactersPrompt, buildConceptPrompt, buildCharactersSchema, buildOpeningScenePrompt, characterListFieldNames, conceptFieldNames, conceptSchema, sceneFieldNames, sceneSchema
@@ -23,6 +23,34 @@ invalidInputResponse = {400: {"model": ErrorResponse}}
 @router.post("", response_model=ProjectResponse, status_code=201, responses=invalidInputResponse)
 def createProject(body: CreateProjectRequest, session: SessionDependency):
     return crud.createProject(session, body.original_idea)
+
+@router.post("/import", response_model=ProjectResponse, status_code=201, responses=invalidInputResponse)
+def importProjectFromFile(importRequest: ImportProjectRequest, importSession: SessionDependency):
+    # takes the file exported from the export button and rebuilds it as a new project
+
+    checkedSceneIds = []
+    # old scene ids we already saw 
+
+    for checkedScene in importRequest.all_scenes:
+
+        if checkedScene.id in checkedSceneIds:
+
+            raise ApiError(400, "invalid_input", "This file has the same scene twice.")
+
+        if checkedScene.parent_scene_id is not None and checkedScene.parent_scene_id not in checkedSceneIds:
+
+            raise ApiError(400, "invalid_input", "This file has a scene whose earlier scene is missing.")
+            # either a child appeared before its parent or the parent itself isnt even in the file
+
+        checkedSceneIds.append(checkedScene.id)
+    
+    fileCurrentSceneId = importRequest.project.current_scene_id
+
+    if fileCurrentSceneId is not None and fileCurrentSceneId not in checkedSceneIds:
+
+        raise ApiError(400, "invalid_input", "This file's current scene is missing.")
+    
+    return crud.importProject(importSession, importRequest)
 
 
 @router.get("", response_model=ProjectListResponse)

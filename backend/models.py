@@ -146,6 +146,45 @@ class ProjectExportResponse(BaseModel):
     story_so_far: list[StoryStepResponse]
     all_scenes: list[SceneResponse]
 
+class ImportedProjectFields(BaseModel):
+    # the project part of an exported file
+    # extra stuff like id or created_at is ignored
+
+    original_idea: str
+    title: str | None = None
+    premise: str | None = None
+    genre: str | None = None
+    tone: str | None = None
+    setting: str | None = None
+    current_scene_id: int | None = None
+    # old scene id from the file
+    # swapped for the new one when import
+
+class ImportedCharacterFields(BaseModel):
+    # one character from the file
+
+    name: str
+    role: str
+    traits: list[str]
+    backstory: str
+
+class ImportedSceneFields(BaseModel):
+    # one scene from the file's all scenes list
+
+    id: int
+    # the old id, only used to hook the child to its parent
+    parent_scene_id: int | None = None
+    from_choice_index: int | None = None
+    text: str
+    choices: list[SceneChoiceResponse]
+    selected_choice: int | None = None
+
+class ImportProjectRequest(BaseModel):
+    # the whole file the export button downloads
+    project: ImportedProjectFields
+    characters: list[ImportedCharacterFields] = []
+    all_scenes: list [ImportedSceneFields] = []
+
 
 class ErrorResponse(BaseModel):
     error: str
