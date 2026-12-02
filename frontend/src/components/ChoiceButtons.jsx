@@ -79,6 +79,7 @@ export default function ChoiceButtons({
           <textarea
             id={fieldId}
             rows={3}
+            maxLength={CUSTOM_ACTION_LIMIT}
             placeholder="Describe what should happen next..."
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
