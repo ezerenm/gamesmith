@@ -1,7 +1,7 @@
 import EditableText from "./EditableText";
 import "../styles/components/scene-view.css";
 
-export default function SceneView({ scene, onUpdate, canReroll = false, onReroll, rerolling = false, disabled = false }) {
+export default function SceneView({ scene, sceneStepNumber, onUpdate, canReroll = false, onReroll, rerolling = false, disabled = false }) {
   if (!scene) {
     return (
       <article className="parchment-panel scene-view">
@@ -17,14 +17,14 @@ export default function SceneView({ scene, onUpdate, canReroll = false, onReroll
     <article className="parchment-panel scene-view">
       <div className="scene-heading">
         <span className="scene-label">CURRENT SCENE</span>
-        <span className="scene-number">SCENE #{scene.id}</span>
+        <span className="scene-number">SCENE {sceneStepNumber ?? scene.id}</span>
       </div>
 
       <div className="scene-content">
         <h2 className="scene-title">
           {typeof scene.title === "string" && scene.title.trim()
             ? scene.title.trim()
-            : `Scene ${scene.id}`}
+            : `Scene ${sceneStepNumber ?? scene.id}`}
         </h2>
 
         <div className="scene-text">
