@@ -91,6 +91,60 @@ export default function WorkspacePage() {
   }
 }
 
+  const storyLineScenes = [];
+  // only the scenes on the path the player is on
+  // opening first
+
+  let followedScene = null;
+
+  for (const possibleOpeningScene of scenes) {
+
+    if (possibleOpeningScene.parent_scene_id === null) {
+
+      followedScene = possibleOpeningScene;
+      // the opening is the only scene with no parent
+
+    }
+  }
+
+  while (followedScene) {
+
+    storyLineScenes.push(followedScene);
+
+    let nextFollowedScene = null;
+    // stays null if the player hasn't picked anything
+
+    for (const possibleChildScene of scenes) {
+
+      if (
+
+        possibleChildScene.parent_scene_id === followedScene.id &&
+        possibleChildScene.from_choice_index === followedScene.selected_choice
+
+      ) {
+
+        nextFollowedScene = possibleChildScene;
+        // the child made from the choice that the player picked
+
+      }
+    }
+
+      followedScene = nextFollowedScene;
+      
+    }
+
+  let currentStepNumber = null;
+  // which step of the story the current scene is
+
+  for (let storyLinePosition = 0; storyLinePosition < storyLineScenes.length; storyLinePosition++) {
+
+    if (currentScene && storyLineScenes[storyLinePosition].id === currentScene.id) {
+
+      currentStepNumber = storyLinePosition + 1;
+
+    }
+  }
+  
   const hasConcept = Boolean(project.title);
   const regenerationBlocked = characters.length > 0 || scenes.length > 0;
   const hasOriginalIdea = typeof project.original_idea === "string" && project.original_idea.trim().length > 0;
@@ -310,7 +364,7 @@ export default function WorkspacePage() {
           ) : (
             <>
               <SceneHistory
-                scenes={scenes}
+                scenes={storyLineScenes}
                 currentSceneId={project.current_scene_id}
                 onSelect={handleSceneSelect}
               />
@@ -319,6 +373,7 @@ export default function WorkspacePage() {
                 <>
                   <SceneView
                     scene={currentScene}
+                    sceneStepNumber={currentStepNumber}
                     onUpdate={handleSceneUpdate}
                     canReroll={!currentSceneHasNext}
                     onReroll={handleRerollScene}
